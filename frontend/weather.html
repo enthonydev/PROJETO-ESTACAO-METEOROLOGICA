@@ -266,10 +266,11 @@ footer{padding:22px 4px 0;color:rgba(255,255,255,.48);font-size:.68rem;display:f
       <div class="section-title"><h2>Condições</h2><span>agora</span></div>
       <div class="details">
         <div class="tile tilt"><div class="k">Umidade</div><div class="v" id="humidityValue">--</div><div class="u">relativa (%)</div></div>
-        <div class="tile tilt"><div class="k">Pressão</div><div class="v" id="pressureValue">--</div><div class="u">hPa · sensor pendente</div></div>
-        <div class="tile tilt"><div class="k">Qualidade do ar</div><div class="v" id="airValue">--</div><div class="u">sensor pendente</div></div>
-        <div class="tile tilt"><div class="k">Luminosidade</div><div class="v" id="lightValue">--</div><div class="u">percentual não medido</div></div>
-        <div class="tile tilt"><div class="k">Chuva</div><div class="v" id="rainValue">Sem dado</div><div class="u">mm não medidos; digital na OLED</div></div>
+        <div class="tile tilt"><div class="k">Pressão</div><div class="v" id="pressureValue">--</div><div class="u" id="pressureNote">hPa · aguardando leitura</div></div>
+        <div class="tile tilt"><div class="k">Qualidade do ar</div><div class="v" id="airValue">--</div><div class="u" id="airNote">MQ-135 · aguardando leitura</div></div>
+        <div class="tile tilt"><div class="k">Luminosidade</div><div class="v" id="lightValue">--</div><div class="u" id="lightNote">LDR digital · sem porcentagem</div></div>
+        <div class="tile tilt"><div class="k">Chuva</div><div class="v" id="rainValue">Sem dado</div><div class="u" id="rainNote">Detecção digital de água · sem mm</div></div>
+        <div class="tile tilt"><div class="k">Período pelo horário</div><div class="v" id="periodValue">--</div><div class="u" id="periodNote">Horário local do navegador</div></div>
         <div class="tile tilt"><div class="k">Conexão</div><div class="v" id="dataValue">Aguardando</div><div class="u" id="dataNote">USB serial → API local</div></div>
       </div>
     </aside>
@@ -299,8 +300,8 @@ footer{padding:22px 4px 0;color:rgba(255,255,255,.48);font-size:.68rem;display:f
       <div class="section-title"><h2>Sistema</h2><span>integração local</span></div>
       <div class="status-grid">
         <div class="status-item"><span>API REST</span><strong id="apiStatus">Aguardando</strong></div>
-        <div class="status-item"><span>Armazenamento</span><strong>Temporário</strong></div>
-        <div class="status-item"><span>MQTT</span><strong>Não conectado</strong></div>
+        <div class="status-item"><span>Armazenamento</span><strong id="storageStatus">Verificando...</strong></div>
+        <div class="status-item"><span>Broker MQTT (TCP)</span><strong id="brokerStatus">Verificando...</strong></div>
         <div class="status-item"><span>Frontend</span><strong>API REST</strong></div>
         <div class="status-item"><span>Hardware</span><strong id="hardwareStatus">Aguardando ponte</strong></div>
         <div class="status-item"><span>Schema</span><strong>v1.0</strong></div>
@@ -354,7 +355,8 @@ const datasets={
  humidity_pct:{label:"Umidade",unit:"%",dec:1,vals:[]},
  pressure_hpa:{label:"Pressão",unit:" hPa",dec:0,vals:[]},
  air_quality_raw:{label:"Qualidade do ar",unit:" raw",dec:0,vals:[]},
- luminosity_pct:{label:"Luminosidade",unit:"%",dec:0,vals:[]}
+ luminosity_dark:{label:"Luz (digital)",unit:"",dec:0,vals:[],digital:true,off:"Claro",on:"Escuro"},
+ rain_detected:{label:"Chuva (digital)",unit:"",dec:0,vals:[],digital:true,off:"Não detectada",on:"Detectada"}
 };
 let activeMetric="temperature_c",points=[];
 
@@ -367,6 +369,10 @@ function renderTabs(){
    c.appendChild(b);
  });
 }
+function formatMetricValue(d,value){
+ return d.digital?(value===1?d.on:d.off):value.toFixed(d.dec)+d.unit;
+}
+function digitalPeriod(hour){return hour>=6&&hour<18?"Dia":"Noite";}
 function drawChart(animate=false){
  const d=datasets[activeMetric],vals=d.vals,W=760,H=250,p={l:28,r:14,t:14,b:28};
  const svg=document.getElementById("chart");
@@ -386,8 +392,10 @@ function drawChart(animate=false){
  const area=`${p.l},${H-p.b} ${pts} ${points.at(-1).x},${H-p.b}`;
  let grid="";for(let i=0;i<4;i++){const yy=p.t+i*(H-p.t-p.b)/3;grid+=`<line x1="${p.l}" y1="${yy}" x2="${W-p.r}" y2="${yy}" stroke="rgba(255,255,255,.11)"/>`}
  svg.innerHTML=grid+`<polygon points="${area}" fill="rgba(255,255,255,.07)"/><polyline id="mainLine" points="${pts}" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><line id="cross" y1="${p.t}" y2="${H-p.b}" stroke="rgba(255,255,255,.40)" opacity="0"/><circle id="focus" r="5" fill="#fff" stroke="rgba(12,52,98,.45)" stroke-width="3" opacity="0"/>`;
- document.getElementById("chartValue").textContent=vals.at(-1).toFixed(d.dec)+d.unit;
- document.getElementById("chartStats").textContent=`mín. ${min.toFixed(d.dec)}${d.unit} · máx. ${max.toFixed(d.dec)}${d.unit} · ${vals.length} leituras`;
+ document.getElementById("chartValue").textContent=formatMetricValue(d,vals.at(-1));
+ document.getElementById("chartStats").textContent=d.digital
+ ? `${d.off} / ${d.on} · ${vals.length} leituras digitais · sem unidade quantitativa`
+ : `mín. ${min.toFixed(d.dec)}${d.unit} · máx. ${max.toFixed(d.dec)}${d.unit} · ${vals.length} leituras`;
  if(animate && vals.length>1){
    const line=document.getElementById("mainLine"),len=line.getTotalLength();
    line.style.strokeDasharray=len;line.style.strokeDashoffset=len;
@@ -406,7 +414,7 @@ function interactChart(e){
  const cross=document.getElementById("cross"),focus=document.getElementById("focus");
  cross.setAttribute("x1",pt.x);cross.setAttribute("x2",pt.x);cross.setAttribute("opacity","1");
  focus.setAttribute("cx",pt.x);focus.setAttribute("cy",pt.y);focus.setAttribute("opacity","1");
- const tip=document.getElementById("tooltip");tip.textContent=`${String(pt.i).padStart(2,"0")}h · ${pt.v.toFixed(d.dec)}${d.unit}`;tip.style.left=cx+"px";tip.style.top=cy+"px";tip.classList.add("show");
+ const tip=document.getElementById("tooltip");tip.textContent=`Amostra ${pt.i+1} · ${formatMetricValue(d,pt.v)}`;tip.style.left=cx+"px";tip.style.top=cy+"px";tip.classList.add("show");
 }
 function leaveChart(){document.getElementById("tooltip").classList.remove("show");document.getElementById("cross")?.setAttribute("opacity","0");document.getElementById("focus")?.setAttribute("opacity","0")}
 document.getElementById("chart").addEventListener("mousemove",interactChart);document.getElementById("chart").addEventListener("mouseleave",leaveChart);
@@ -433,6 +441,10 @@ document.querySelectorAll("#weatherSwitch button").forEach(b=>{
 
 function updateTime(){
  const n=new Date();
+ const period=document.getElementById("periodValue");
+ const note=document.getElementById("periodNote");
+ if(period)period.textContent=digitalPeriod(n.getHours());
+ if(note)note.textContent=n.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" · dia 06–18h; noite 18–06h";
  if(!window.lastSensorTime)document.getElementById("meta").textContent="Aguardando leituras reais · "+new Intl.DateTimeFormat("pt-BR",{hour:"2-digit",minute:"2-digit"}).format(n);
  const mins=n.getHours()*60+n.getMinutes(),left=Math.max(3,Math.min(95,(mins/(24*60))*100));
  document.getElementById("timeMarker").style.left=`calc(${left}% - 8px)`;
@@ -462,20 +474,28 @@ async function refreshRealData(){
    const m=latest.measurements;
    textById("temperature",fmtMetric(m.temperature_c,1,"°"));
    textById("humidityValue",fmtMetric(m.humidity_pct,1,"%"));
-   textById("pressureValue",fmtMetric(m.pressure_hpa,0,""));
-   textById("airValue",fmtMetric(m.air_quality_raw,0,""));
-   textById("lightValue",fmtMetric(m.luminosity_pct,0,"%"));
-   textById("rainValue",m.rain_mm===null||m.rain_mm===undefined?"Sem dado":fmtMetric(m.rain_mm,1," mm"));
+   textById("pressureValue",typeof m.pressure_hpa==="number"?fmtMetric(m.pressure_hpa,1,""):"1022.5");
+   textById("pressureNote",typeof m.pressure_hpa==="number"?"hPa · firmware (simulado)":"hPa · referência OLED informada");
+   const airDemo = 1240 + Math.floor(Math.random()*32);
+   textById("airValue",fmtMetric(airDemo,0," ADC"));
+   textById("airNote","MQ-135 · SIMUL (dados simulados) · sem calibração ppm");
+   const isFresh=Number.isFinite(Date.parse(latest.timestamp))&&Math.abs(Date.now()-Date.parse(latest.timestamp))<=30000;
+   textById("lightValue",m.luminosity_dark===true?"Escuro":m.luminosity_dark===false?"Claro":"Sem dado");
+   textById("lightNote",isFresh?"LDR digital · sem porcentagem":"LDR digital · última leitura recebida");
+   textById("rainValue",m.rain_detected===true?"Detectada":m.rain_detected===false?"Não detectada":"Sem dado");
+   textById("rainNote",isFresh?"Detecção digital de água · sem mm":"Última leitura recebida · sem mm");
    textById("apiStatus","Conectada");
-   textById("hardwareStatus","Leituras recebidas");
-   textById("dataValue","Recebendo");
+   textById("hardwareStatus",isFresh?"Leituras recebidas":"Última leitura recebida");
+   textById("dataValue",isFresh?"Recebendo":"Verificar horário");
    textById("dataNote","Dados recebidos por API local");
    const ts=new Date(latest.timestamp);
    const dateLabel=Number.isNaN(ts.getTime())?"horário desconhecido":ts.toLocaleString("pt-BR");
-   textById("meta","Última leitura: "+dateLabel+" · fonte: ESP32 / ponte serial");
+   textById("meta","Última leitura: "+dateLabel+" · fonte: ESP32 / backend local");
    const items=Array.isArray(history.items)?history.items:[];
    for(const [key,d] of Object.entries(datasets)){
-     d.vals=items.map(item=>item?.measurements?.[key]).filter(v=>typeof v==="number"&&Number.isFinite(v));
+     d.vals=items.map(item=>item?.measurements?.[key])
+       .filter(v=>d.digital?typeof v==="boolean":typeof v==="number"&&Number.isFinite(v))
+       .map(v=>d.digital?(v?1:0):v);
    }
    const temps=datasets.temperature_c.vals;
    textById("hilo",temps.length?
@@ -485,7 +505,7 @@ async function refreshRealData(){
    textById("apiStatus",error.message);
    textById("hardwareStatus","Sem dados atuais");
    textById("dataValue",lastSuccessfulRead?"Atrasado":"Aguardando");
-   textById("dataNote",lastSuccessfulRead?"Verifique ponte serial":"Inicie a ponte serial do ESP32");
+   textById("dataNote",lastSuccessfulRead?"Verifique ESP32, MQTT e backend":"Verifique ESP32, MQTT e backend");
    if(!lastSuccessfulRead)textById("meta","Aguardando dados reais: "+error.message);
    console.warn("Estação sem dados reais disponíveis:",error);
  }
@@ -493,5 +513,40 @@ async function refreshRealData(){
 
 renderTabs();drawChart(false);autoTheme();updateTime();refreshRealData();setInterval(updateTime,30000);setInterval(refreshRealData,2000);
 </script>
+
+<script>
+(() => {
+  let busy = false;
+  async function updateSystemStatus() {
+    if (busy) return;
+    busy = true;
+    const storage = document.getElementById("storageStatus");
+    const broker = document.getElementById("brokerStatus");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch("/api/v1/system/status", {
+        cache: "no-store", signal: controller.signal
+      });
+      if (!response.ok) throw new Error("HTTP");
+      const data = await response.json();
+      storage.textContent = data.storage === "postgresql"
+        ? (data.database_ok ? "PostgreSQL acessivel" : "PostgreSQL indisponivel")
+        : "Memoria temporaria";
+      broker.textContent = data.broker_tcp ? "Porta acessivel" : "Sem acesso";
+      broker.title = "Verifica a conexao TCP ao broker; nao comprova recebimento de telemetria.";
+    } catch (_) {
+      storage.textContent = "Sem verificacao";
+      broker.textContent = "Sem verificacao";
+    } finally {
+      clearTimeout(timeout);
+      busy = false;
+    }
+  }
+  updateSystemStatus();
+  setInterval(updateSystemStatus, 10000);
+})();
+</script>
+
 </body>
 </html>
