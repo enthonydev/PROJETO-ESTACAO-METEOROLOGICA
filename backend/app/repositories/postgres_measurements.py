@@ -43,6 +43,8 @@ class PostgresMeasurementRepository:
                 air_quality_raw=measurement["air_quality_raw"],
                 luminosity_pct=measurement["luminosity_pct"],
                 rain_mm=measurement["rain_mm"],
+                luminosity_dark=measurement.get("luminosity_dark"),
+                rain_detected=measurement.get("rain_detected"),
             ),
             quality=Quality(
                 temperature=quality_by_metric.get("temperature", "error"),
@@ -108,7 +110,9 @@ class PostgresMeasurementRepository:
                 m.pressure_hpa,
                 m.air_quality_raw,
                 m.luminosity_pct,
-                m.rain_mm
+                m.rain_mm,
+                m.luminosity_dark,
+                m.rain_detected
             FROM measurements m
             JOIN stations s ON s.id = m.station_id
             WHERE s.code = %s
@@ -199,9 +203,11 @@ class PostgresMeasurementRepository:
                     pressure_hpa,
                     air_quality_raw,
                     luminosity_pct,
-                    rain_mm
+                    rain_mm,
+                    luminosity_dark,
+                    rain_detected
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
                 (
@@ -213,6 +219,8 @@ class PostgresMeasurementRepository:
                     values.air_quality_raw,
                     values.luminosity_pct,
                     values.rain_mm,
+                    values.luminosity_dark,
+                    values.rain_detected,
                 ),
             )
             measurement_id = cur.fetchone()["id"]
