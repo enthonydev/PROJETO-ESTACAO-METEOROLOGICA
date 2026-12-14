@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 
 QualityStatus = Literal["ok", "suspect", "invalid", "error"]
@@ -25,6 +25,8 @@ class Measurements(StrictModel):
     air_quality_raw: float | None = None
     luminosity_pct: float | None = None
     rain_mm: float | None = None
+    luminosity_dark: StrictBool | None = None
+    rain_detected: StrictBool | None = None
 
 
 class Quality(StrictModel):
